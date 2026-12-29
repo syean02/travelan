@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>여행 플래너</title>
+  
+  <!-- Leaflet.js (배포 환경에서 전 세계 상세 도로·관광지 지도 정상 작동) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* 로컬 폰트 연결 (같은 폴더에 myfont.ttf 위치) */
+    @font-face {
+      font-family: 'CustomUserFont';
+      src: url('./myfont.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --baby-blue: #A5BACD;  /* PANTONE 13-4308 Baby Blue */
+      --monument: #7A8285;   /* PANTONE 17-4405 Monument */
+      --black: #000000;      /* Black */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'CustomUserFont', 'Malgun Gothic', sans-serif;
+    }
+
+    body {
+      background-color: var(--monument);
+      color: var(--black);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      background-color: var(--baby-blue);
+      border: 2px solid var(--black);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      border-bottom: 2px solid var(--black);
+      padding-bottom: 16px;
+    }
+
+    .title-input {
+      width: 100%;
+      max-width: 600px;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--black);
+      background: transparent;
+      border: 1px dashed transparent;
+      border-radius: 8px;
+      padding: 4px 8px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle-input {
+      width: 100%;
+      max-width: 560px;
+      text-align: center;
+      font-size: 1rem;
+      color: var(--black);
+      background: transparent;
+      border: 1px dashed transparent;
+      border-radius: 8px;
+      padding: 2px 8px;
+    }
+
+    .title-input:hover, .title-input:focus,
+    .subtitle-input:hover, .subtitle-input:focus {
+      border-color: var(--black);
+      outline: none;
+      background: rgba(122, 130, 133, 0.25);
+    }
+
+    /* 지도 섹션 */
+    .map-section {
+      margin-bottom: 30px;
+    }
+
+    .section-title {
+      font-size: 1.3rem;
+      color: var(--black);
+      font-weight: bold;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    #map {
+      width: 100%;
+      height: 500px;
+      border-radius: 12px;
+      border: 3px solid var(--black);
+      z-index: 1;
+      background-color: var(--monument);
+    }
+
+    .leaflet-control-zoom a {
+      background-color: var(--black) !important;
+      color: var(--baby-blue) !important;
+      border-color: var(--monument) !important;
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background-color: var(--black) !important;
+      color: var(--baby-blue) !important;
+    }
+    .leaflet-control-layers {
+      background-color: var(--baby-blue) !important;
+      color: var(--black) !important;
+      border: 2px solid var(--black) !important;
+      border-radius: 8px !important;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    button, .file-btn {
+      background-color: var(--black);
+      color: var(--baby-blue);
+      border: 1px solid var(--black);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button:hover, .file-btn:hover {
+      opacity: 0.85;
+    }
+
+    button.secondary, .file-btn.secondary {
+      background-color: var(--monument);
+      color: var(--black);
+      border: 1px solid var(--black);
+    }
+
+    button.danger {
+      background-color: var(--black);
+      color: var(--baby-blue);
+      border: 1px solid var(--black);
+      padding: 4px 10px;
+      font-size: 0.8rem;
+    }
+
+    /* 예산 요약 바 */
+    .budget-summary {
+      background-color: var(--monument);
+      border: 2px solid var(--black);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-around;
+      flex-wrap: wrap;
+      gap: 15px;
+      text-align: center;
+    }
+
+    .budget-item span {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--black);
+      font-weight: bold;
+    }
+
+    .budget-item strong {
+      font-size: 1.4rem;
+      color: var(--black);
+    }
+
+    /* 일별 카드 그리드 */
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .day-card {
+      background: var(--monument);
+      border: 2px solid var(--black);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px dashed var(--black);
+      padding-bottom: 8px;
+      gap: 8px;
+    }
+
+    .day-header input[type="text"] {
+      font-size: 1.05rem;
+      font-weight: bold;
+      color: var(--black);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 2px 4px;
+      width: 100%;
+    }
+
+    .day-header input[type="text"]:focus {
+      border-color: var(--black);
+      outline: none;
+      background: var(--baby-blue);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 75px;
+      padding: 8px;
+      background-color: var(--baby-blue);
+      color: var(--black);
+      border: 1px solid var(--black);
+      border-radius: 8px;
+      resize: vertical;
+      font-size: 0.95rem;
+    }
+
+    textarea::placeholder {
+      color: rgba(0, 0, 0, 0.55);
+    }
+
+    .budget-inputs {
+      background-color: var(--baby-blue);
+      border: 1px solid var(--black);
+      padding: 10px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .budget-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      color: var(--black);
+    }
+
+    .budget-row input {
+      width: 110px;
+      padding: 4px 8px;
+      background-color: var(--monument);
+      color: var(--black);
+      border: 1px solid var(--black);
+      border-radius: 6px;
+      text-align: right;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    .day-total {
+      text-align: right;
+      font-weight: bold;
+      color: var(--black);
+      font-size: 0.95rem;
+      margin-top: 4px;
+      border-top: 1px solid var(--black);
+      padding-top: 4px;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: var(--black);
+      margin-top: 6px;
+    }
+
+    .io-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <input type="text" id="tripTitle" class="title-input" value="여행 플래너" title="클릭해서 제목 수정">
+    <br>
+    <input type="text" id="tripSubtitle" class="subtitle-input" value="전 세계 상세 관광지 지도 동선 & 예산 기록장 (각 기기 자동 저장)" title="클릭해서 부제목 수정">
+  </header>
+
+  <!-- 1. 전 세계 상세 지도 섹션 -->
+  <section class="map-section">
+    <div class="section-title">
+      <span>전 세계 상세 동선 지도 (확대·축소 / 우측 상단 지도 변경)</span>
+      <span id="pointCount" style="font-size: 0.9rem; color: #000000;"></span>
+    </div>
+    <div id="map"></div>
+    <div class="map-controls">
+      <button onclick="fitAllPoints()">등록된 동선 한눈에 보기</button>
+      <button class="secondary" onclick="viewWholeWorld()">전 세계 전체 보기</button>
+      <button class="secondary" onclick="undoLastPoint()">마지막 좌표 취소</button>
+      <button class="secondary" onclick="clearAllPoints()">모든 좌표 지우기</button>
+    </div>
+    <p class="hint">* 지도 위를 확대해 원하는 관광지·식당·역을 클릭하면 핀이 찍히고 점선으로 이어집니다. (브라우저에 자동 저장됨)</p>
+  </section>
+
+  <!-- 2. 전체 예산 요약 -->
+  <section class="budget-summary">
+    <div class="budget-item">
+      <span>총 교통비</span>
+      <strong id="sumTransport">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>총 식비</span>
+      <strong id="sumFood">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>총 숙박/쇼핑/기타</span>
+      <strong id="sumEtc">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>여행 총 예상 예산</span>
+      <strong id="sumTotal" style="font-size: 1.6rem;">0원</strong>
+    </div>
+  </section>
+
+  <!-- 3. 일별 일정 및 예산 카드 + 내보내기/불러오기 -->
+  <section>
+    <div class="section-title">
+      <span>일별 일정 & 예산</span>
+      <div class="io-bar">
+        <button onclick="addNewDay()">+ 일정(Day) 추가</button>
+        <button class="secondary" onclick="exportData()">데이터 내보내기 (JSON)</button>
+        <label class="file-btn secondary">
+          데이터 불러오기
+          <input type="file" accept=".json" style="display:none;" onchange="importData(event)">
+        </label>
+      </div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+  </section>
+</div>
+
+<script>
+  const STORAGE_KEY_META = 'world_trip_meta_v3';
+  const STORAGE_KEY_POINTS = 'world_trip_map_points_v2';
+  const STORAGE_KEY_DAYS = 'world_trip_days_data_v2';
+
+  let meta = JSON.parse(localStorage.getItem(STORAGE_KEY_META)) || {
+    title: '여행 플래너',
+    subtitle: '전 세계 상세 관광지 지도 동선 & 예산 기록장 (각 기기 자동 저장)'
+  };
+  let routePoints = JSON.parse(localStorage.getItem(STORAGE_KEY_POINTS)) || [];
+  let daysList = JSON.parse(localStorage.getItem(STORAGE_KEY_DAYS)) || [
+    { id: Date.now(), title: 'Day 1 · 출발 및 도착', memo: '', transport: 0, food: 0, etc: 0 }
+  ];
+
+  let map;
+  let markersLayer;
+  let polylineLayer;
+
+  function initMeta() {
+    const titleEl = document.getElementById('tripTitle');
+    const subEl = document.getElementById('tripSubtitle');
+    titleEl.value = meta.title;
+    subEl.value = meta.subtitle;
+
+    titleEl.addEventListener('input', () => {
+      meta.title = titleEl.value;
+      localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+    });
+    subEl.addEventListener('input', () => {
+      meta.subtitle = subEl.value;
+      localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+    });
+  }
+
+  // 실제 전 세계 상세 지도 초기화 (배포 환경 https:// 에서 차단 없이 정상 작동)
+  function initMap() {
+    map = L.map('map', {
+      zoomControl: true,
+      worldCopyJump: true
+    }).setView([36.5, 127.8], 3);
+
+    const osmStandard = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    });
+
+    const cartoVoyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+
+    // 기본 지도: 상세 관광지·도로 표시되는 OpenStreetMap
+    osmStandard.addTo(map);
+
+    // 우측 상단 지도 스타일 전환
+    L.control.layers({
+      "상세 지도 (OpenStreetMap)": osmStandard,
+      "깔끔한 지도 (CARTO)": cartoVoyager
+    }).addTo(map);
+
+    markersLayer = L.layerGroup().addTo(map);
+    polylineLayer = L.polyline([], {
+      color: '#000000',
+      weight: 3.5,
+      opacity: 0.9,
+      dashArray: '7, 6'
+    }).addTo(map);
+
+    // 지도 클릭 시 핀(좌표) 추가
+    map.on('click', function(e) {
+      const label = prompt("이 장소의 이름을 입력하세요 (예: 도쿄역, 에펠탑, 호텔):", `장소 ${routePoints.length + 1}`);
+      if (label !== null) {
+        routePoints.push({
+          name: label.trim() || `장소 ${routePoints.length + 1}`,
+          lat: e.latlng.lat,
+          lng: e.latlng.lng
+        });
+        savePoints();
+        renderRoute();
+      }
+    });
+
+    renderRoute();
+    if (routePoints.length > 0) {
+      fitAllPoints();
+    }
+  }
+
+  function renderRoute() {
+    markersLayer.clearLayers();
+    const latlngs = [];
+
+    routePoints.forEach((pt, idx) => {
+      const latlng = [pt.lat, pt.lng];
+      latlngs.push(latlng);
+
+      const marker = L.circleMarker(latlng, {
+        radius: 8,
+        fillColor: '#A5BACD',
+        color: '#000000',
+        weight: 2.5,
+        opacity: 1,
+        fillOpacity: 1
+      }).addTo(markersLayer);
+
+      marker.bindPopup(`<strong>${idx + 1}. ${pt.name}</strong><br>위도: ${pt.lat.toFixed(5)}, 경도: ${pt.lng.toFixed(5)}`);
+    });
+
+    polylineLayer.setLatLngs(latlngs);
+    document.getElementById('pointCount').textContent = `등록된 좌표: ${routePoints.length}개`;
+  }
+
+  function fitAllPoints() {
+    if (routePoints.length === 0) {
+      alert("아직 지도에 등록된 좌표가 없습니다. 지도를 확대해 원하는 관광지를 클릭해 보세요!");
+      return;
+    }
+    const bounds = L.latLngBounds(routePoints.map(p => [p.lat, p.lng]));
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  }
+
+  function viewWholeWorld() {
+    map.setView([25, 15], 2);
+  }
+
+  function undoLastPoint() {
+    if (routePoints.length > 0) {
+      routePoints.pop();
+      savePoints();
+      renderRoute();
+    }
+  }
+
+  function clearAllPoints() {
+    if (confirm("지도에 찍어둔 모든 좌표를 지울까요?")) {
+      routePoints = [];
+      savePoints();
+      renderRoute();
+    }
+  }
+
+  function savePoints() {
+    localStorage.setItem(STORAGE_KEY_POINTS, JSON.stringify(routePoints));
+  }
+
+  function renderDays() {
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+
+    daysList.forEach((item, index) => {
+      const daySum = Number(item.transport || 0) + Number(item.food || 0) + Number(item.etc || 0);
+
+      const card = document.createElement('div');
+      card.className = 'day-card';
+      card.innerHTML = `
+        <div class="day-header">
+          <input type="text" value="${item.title}" data-index="${index}" data-field="title" placeholder="일정 제목 입력">
+          <button class="danger" onclick="deleteDay(${index})">삭제</button>
+        </div>
+        <textarea placeholder="도시, 날짜, 세부 일정 메모..." data-index="${index}" data-field="memo">${item.memo || ''}</textarea>
+        <div class="budget-inputs">
+          <div class="budget-row">
+            <label>교통비 (원)</label>
+            <input type="number" min="0" step="1000" value="${item.transport || 0}" data-index="${index}" data-field="transport">
+          </div>
+          <div class="budget-row">
+            <label>식비 (원)</label>
+            <input type="number" min="0" step="1000" value="${item.food || 0}" data-index="${index}" data-field="food">
+          </div>
+          <div class="budget-row">
+            <label>숙박/쇼핑/기타</label>
+            <input type="number" min="0" step="1000" value="${item.etc || 0}" data-index="${index}" data-field="etc">
+          </div>
+          <div class="day-total" id="dayTotal-${index}">일일 소계: ${daySum.toLocaleString()}원</div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    grid.querySelectorAll('input, textarea').forEach(el => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.index);
+        const field = e.target.dataset.field;
+        if (field === 'title' || field === 'memo') {
+          daysList[idx][field] = e.target.value;
+        } else {
+          daysList[idx][field] = Number(e.target.value) || 0;
+        }
+        updateTotals();
+        saveData();
+      });
+    });
+
+    updateTotals();
+  }
+
+  function addNewDay() {
+    daysList.push({
+      id: Date.now(),
+      title: `Day ${daysList.length + 1} · 일정 제목`,
+      memo: '',
+      transport: 0,
+      food: 0,
+      etc: 0
+    });
+    saveData();
+    renderDays();
+  }
+
+  function deleteDay(index) {
+    if (confirm("이 일정 카드를 삭제할까요?")) {
+      daysList.splice(index, 1);
+      saveData();
+      renderDays();
+    }
+  }
+
+  function updateTotals() {
+    let totalTransport = 0;
+    let totalFood = 0;
+    let totalEtc = 0;
+
+    daysList.forEach((d, idx) => {
+      const t = Number(d.transport) || 0;
+      const f = Number(d.food) || 0;
+      const e = Number(d.etc) || 0;
+      totalTransport += t;
+      totalFood += f;
+      totalEtc += e;
+
+      const dayTotalEl = document.getElementById(`dayTotal-${idx}`);
+      if (dayTotalEl) {
+        dayTotalEl.textContent = `일일 소계: ${(t + f + e).toLocaleString()}원`;
+      }
+    });
+
+    document.getElementById('sumTransport').textContent = `${totalTransport.toLocaleString()}원`;
+    document.getElementById('sumFood').textContent = `${totalFood.toLocaleString()}원`;
+    document.getElementById('sumEtc').textContent = `${totalEtc.toLocaleString()}원`;
+    document.getElementById('sumTotal').textContent = `${(totalTransport + totalFood + totalEtc).toLocaleString()}원`;
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY_DAYS, JSON.stringify(daysList));
+  }
+
+  // 데이터 내보내기 (JSON 파일 다운로드)
+  function exportData() {
+    const payload = {
+      meta,
+      routePoints,
+      daysList
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `travel_plan_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // 데이터 불러오기 (JSON 파일 업로드)
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (imported.meta) {
+          meta = imported.meta;
+          localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+          initMeta();
+        }
+        if (Array.isArray(imported.routePoints)) {
+          routePoints = imported.routePoints;
+          savePoints();
+          renderRoute();
+          if (routePoints.length > 0) fitAllPoints();
+        }
+        if (Array.isArray(imported.daysList)) {
+          daysList = imported.daysList;
+          saveData();
+          renderDays();
+        }
+        alert("여행 데이터를 성공적으로 불러왔습니다!");
+      } catch (err) {
+        alert("올바른 JSON 파일이 아닙니다.");
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  window.onload = () => {
+    initMeta();
+    initMap();
+    renderDays();
+  };
+</script>
+
+</body>
+</html>
+
