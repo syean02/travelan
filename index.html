@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>여행 플래너</title>
+  
+  <!-- Leaflet.js (전 세계 상세 도로·관광지 지도) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* 로컬 폰트 연결 (같은 폴더에 myfont.ttf 위치) */
+    @font-face {
+      font-family: 'CustomUserFont';
+      src: url('./myfont.ttf') format('truetype');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --baby-blue: #A5BACD;  /* PANTONE 13-4308 Baby Blue */
+      --monument: #7A8285;   /* PANTONE 17-4405 Monument */
+      --black: #000000;      /* Black */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'CustomUserFont', 'Malgun Gothic', sans-serif;
+    }
+
+    body {
+      background-color: var(--monument);
+      color: var(--black);
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      background-color: var(--baby-blue);
+      border: 2px solid var(--black);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      border-bottom: 2px solid var(--black);
+      padding-bottom: 16px;
+    }
+
+    .title-input {
+      width: 100%;
+      max-width: 600px;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--black);
+      background: transparent;
+      border: 1px dashed transparent;
+      border-radius: 8px;
+      padding: 4px 8px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle-input {
+      width: 100%;
+      max-width: 560px;
+      text-align: center;
+      font-size: 1rem;
+      color: var(--black);
+      background: transparent;
+      border: 1px dashed transparent;
+      border-radius: 8px;
+      padding: 2px 8px;
+    }
+
+    .title-input:hover, .title-input:focus,
+    .subtitle-input:hover, .subtitle-input:focus {
+      border-color: var(--black);
+      outline: none;
+      background: rgba(122, 130, 133, 0.25);
+    }
+
+    /* 지도 섹션 */
+    .map-section {
+      margin-bottom: 30px;
+    }
+
+    .section-title {
+      font-size: 1.3rem;
+      color: var(--black);
+      font-weight: bold;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    #map {
+      width: 100%;
+      height: 500px;
+      border-radius: 12px;
+      border: 3px solid var(--black);
+      z-index: 1;
+      background-color: var(--monument);
+    }
+
+    .leaflet-control-zoom a {
+      background-color: var(--black) !important;
+      color: var(--baby-blue) !important;
+      border-color: var(--monument) !important;
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background-color: var(--black) !important;
+      color: var(--baby-blue) !important;
+    }
+
+    .map-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button, .file-btn {
+      background-color: var(--black);
+      color: var(--baby-blue);
+      border: 1px solid var(--black);
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    button:hover, .file-btn:hover {
+      opacity: 0.85;
+    }
+
+    button.secondary, .file-btn.secondary {
+      background-color: var(--monument);
+      color: var(--black);
+      border: 1px solid var(--black);
+    }
+
+    button.danger {
+      background-color: var(--black);
+      color: var(--baby-blue);
+      border: 1px solid var(--black);
+      padding: 4px 10px;
+      font-size: 0.8rem;
+    }
+
+    button.small-btn {
+      padding: 4px 10px;
+      font-size: 0.85rem;
+    }
+
+    /* 예산 요약 바 */
+    .budget-summary {
+      background-color: var(--monument);
+      border: 2px solid var(--black);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-around;
+      flex-wrap: wrap;
+      gap: 15px;
+      text-align: center;
+    }
+
+    .budget-item span {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--black);
+      font-weight: bold;
+    }
+
+    .budget-item strong {
+      font-size: 1.4rem;
+      color: var(--black);
+    }
+
+    /* 일별 카드: 항상 아래로 쌓이는 1열 구조 */
+    .days-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .day-card {
+      width: 100%;
+      background: var(--monument);
+      border: 2px solid var(--black);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .day-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px dashed var(--black);
+      padding-bottom: 10px;
+      gap: 10px;
+    }
+
+    .day-header input[type="text"] {
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: var(--black);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 8px;
+      width: 100%;
+    }
+
+    .day-header input[type="text"]:focus {
+      border-color: var(--black);
+      outline: none;
+      background: var(--baby-blue);
+    }
+
+    /* 세부 일정 표 */
+    .schedule-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table.schedule-table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: var(--baby-blue);
+      border: 1.5px solid var(--black);
+      border-radius: 8px;
+      overflow: hidden;
+      min-width: 680px;
+    }
+
+    table.schedule-table th,
+    table.schedule-table td {
+      border: 1px solid var(--black);
+      padding: 8px;
+      vertical-align: middle;
+      color: var(--black);
+    }
+
+    table.schedule-table th {
+      background-color: var(--black);
+      color: var(--baby-blue);
+      font-size: 0.9rem;
+      font-weight: bold;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    table.schedule-table td input[type="text"] {
+      width: 100%;
+      padding: 6px 8px;
+      background-color: var(--baby-blue);
+      color: var(--black);
+      border: 1px solid transparent;
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+
+    table.schedule-table td input[type="text"]:focus {
+      border-color: var(--black);
+      outline: none;
+      background-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .row-actions {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      align-items: center;
+      margin-top: 4px;
+    }
+
+    .geo-status {
+      font-size: 0.78rem;
+      margin-top: 3px;
+      color: var(--black);
+      display: block;
+    }
+
+    .table-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 일별 예산 */
+    .budget-inputs {
+      background-color: var(--baby-blue);
+      border: 1.5px solid var(--black);
+      padding: 12px;
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .budget-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--black);
+      font-weight: bold;
+    }
+
+    .budget-row input {
+      width: 120px;
+      padding: 4px 8px;
+      background-color: var(--monument);
+      color: var(--black);
+      border: 1px solid var(--black);
+      border-radius: 6px;
+      text-align: right;
+      font-size: 0.9rem;
+      font-weight: bold;
+    }
+
+    .day-total {
+      font-weight: bold;
+      color: var(--black);
+      font-size: 1rem;
+      margin-left: auto;
+    }
+
+    .hint {
+      font-size: 0.85rem;
+      color: var(--black);
+      margin-top: 6px;
+    }
+
+    .io-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .backup-badge {
+      font-size: 0.82rem;
+      color: var(--black);
+      background-color: var(--monument);
+      border: 1px solid var(--black);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <input type="text" id="tripTitle" class="title-input" value="여행 플래너" title="클릭해서 제목 수정">
+    <br>
+    <input type="text" id="tripSubtitle" class="subtitle-input" value="전 세계 상세 관광지 지도 동선 & 예산 기록장 (각 기기 자동 저장 · 자동 백업)" title="클릭해서 부제목 수정">
+  </header>
+
+  <!-- 1. 전 세계 상세 지도 섹션 -->
+  <section class="map-section">
+    <div class="section-title">
+      <span>전 세계 상세 동선 지도 (확대·축소 가능)</span>
+      <span id="pointCount" style="font-size: 0.9rem; color: #000000;"></span>
+    </div>
+    <div id="map"></div>
+    <div class="map-controls">
+      <button onclick="fitAllPoints()">등록된 동선 한눈에 보기</button>
+      <button class="secondary" onclick="viewWholeWorld()">전 세계 전체 보기</button>
+      <button class="secondary" onclick="geocodeAllRows()">표의 모든 주소 지도에 반영</button>
+      <button class="secondary" onclick="clearAllManualPoints()">수동 핀 지우기</button>
+    </div>
+    <p class="hint">* 아래 표의 <strong>일정 위치(정확한 주소지)</strong> 칸에 주소를 입력하고 엔터를 누르거나 바깥을 클릭하면 자동으로 지도에 핀이 찍히며, 표의 위→아래 순서대로 점선이 연결됩니다.</p>
+  </section>
+
+  <!-- 2. 전체 예산 요약 -->
+  <section class="budget-summary">
+    <div class="budget-item">
+      <span>총 교통비</span>
+      <strong id="sumTransport">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>총 식비</span>
+      <strong id="sumFood">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>총 숙박/쇼핑/기타</span>
+      <strong id="sumEtc">0원</strong>
+    </div>
+    <div class="budget-item">
+      <span>여행 총 예상 예산</span>
+      <strong id="sumTotal" style="font-size: 1.6rem;">0원</strong>
+    </div>
+  </section>
+
+  <!-- 3. 일별 일정 및 예산 카드 + 백업/내보내기/불러오기 -->
+  <section>
+    <div class="section-title">
+      <span>일별 일정 & 예산</span>
+      <div class="io-bar">
+        <span id="backupStatus" class="backup-badge">자동 백업 대기 중</span>
+        <button onclick="addNewDay()">+ 일정(Day) 추가</button>
+        <button class="secondary" onclick="restoreAutoBackup()">자동 백업 복원</button>
+        <button class="secondary" onclick="exportData()">데이터 내보내기 (JSON)</button>
+        <label class="file-btn secondary">
+          데이터 불러오기
+          <input type="file" accept=".json" style="display:none;" onchange="importData(event)">
+        </label>
+      </div>
+    </div>
+    <div class="days-grid" id="daysGrid"></div>
+  </section>
+</div>
+
+<script>
+  const STORAGE_KEY_META = 'world_trip_meta_v4';
+  const STORAGE_KEY_MANUAL_POINTS = 'world_trip_manual_points_v4';
+  const STORAGE_KEY_DAYS = 'world_trip_days_table_v4';
+  const STORAGE_KEY_BACKUPS = 'world_trip_auto_backups_v4';
+  const MAX_AUTO_BACKUPS = 5;
+
+  function createEmptyRow() {
+    return { city: '', time: '', content: '', address: '', lat: null, lng: null, status: '' };
+  }
+
+  let meta = JSON.parse(localStorage.getItem(STORAGE_KEY_META)) || {
+    title: '여행 플래너',
+    subtitle: '전 세계 상세 관광지 지도 동선 & 예산 기록장 (각 기기 자동 저장 · 자동 백업)'
+  };
+
+  let manualPoints = JSON.parse(localStorage.getItem(STORAGE_KEY_MANUAL_POINTS)) || [];
+
+  let daysList = JSON.parse(localStorage.getItem(STORAGE_KEY_DAYS)) || [
+    {
+      id: Date.now(),
+      title: 'Day 1 · (XXXX년 XX월 XX일)',
+      rows: [createEmptyRow(), createEmptyRow(), createEmptyRow()],
+      transport: 0,
+      food: 0,
+      etc: 0
+    }
+  ];
+
+  // 기존 구조 호환 보장 (rows 배열이 없으면 기본 3행 생성)
+  daysList.forEach(d => {
+    if (!Array.isArray(d.rows) || d.rows.length === 0) {
+      d.rows = [createEmptyRow(), createEmptyRow(), createEmptyRow()];
+    }
+  });
+
+  let map;
+  let markersLayer;
+  let polylineLayer;
+  let backupTimer = null;
+
+  function initMeta() {
+    const titleEl = document.getElementById('tripTitle');
+    const subEl = document.getElementById('tripSubtitle');
+    titleEl.value = meta.title;
+    subEl.value = meta.subtitle;
+
+    titleEl.addEventListener('input', () => {
+      meta.title = titleEl.value;
+      localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+      scheduleAutoBackup();
+    });
+    subEl.addEventListener('input', () => {
+      meta.subtitle = subEl.value;
+      localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+      scheduleAutoBackup();
+    });
+  }
+
+  // OpenStreetMap 상세 지도 단일 구성 (깔끔한 지도/레이어 전환 제거)
+  function initMap() {
+    map = L.map('map', {
+      zoomControl: true,
+      worldCopyJump: true
+    }).setView([36.5, 127.8], 3);
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    markersLayer = L.layerGroup().addTo(map);
+    polylineLayer = L.polyline([], {
+      color: '#000000',
+      weight: 3.5,
+      opacity: 0.9,
+      dashArray: '7, 6'
+    }).addTo(map);
+
+    // 지도 직접 클릭 시 수동 핀 추가
+    map.on('click', function(e) {
+      const label = prompt("이 장소의 이름을 입력하세요 (수동 핀 추가):", `수동 핀 ${manualPoints.length + 1}`);
+      if (label !== null) {
+        manualPoints.push({
+          name: label.trim() || `수동 핀 ${manualPoints.length + 1}`,
+          lat: e.latlng.lat,
+          lng: e.latlng.lng
+        });
+        saveManualPoints();
+        renderRoute();
+      }
+    });
+
+    renderRoute();
+    if (getAllOrderedPoints().length > 0) {
+      fitAllPoints();
+    }
+  }
+
+  // 표의 위→아래 순서대로 좌표 모으기 (+ 수동 핀)
+  function getAllOrderedPoints() {
+    const ordered = [];
+    daysList.forEach((day, dIdx) => {
+      (day.rows || []).forEach((row, rIdx) => {
+        if (typeof row.lat === 'number' && typeof row.lng === 'number') {
+          const titleParts = [row.content || row.address || `일정 ${rIdx + 1}`];
+          if (row.city) titleParts.unshift(`[${row.city}]`);
+          ordered.push({
+            name: `${titleParts.join(' ')}`,
+            detail: `${day.title}${row.time ? ' · ' + row.time : ''}<br>${row.address || ''}`,
+            lat: row.lat,
+            lng: row.lng,
+            source: 'table'
+          });
+        }
+      });
+    });
+
+    manualPoints.forEach(pt => {
+      ordered.push({
+        name: pt.name,
+        detail: '지도 직접 클릭 핀',
+        lat: pt.lat,
+        lng: pt.lng,
+        source: 'manual'
+      });
+    });
+
+    return ordered;
+  }
+
+  function renderRoute() {
+    markersLayer.clearLayers();
+    const allPoints = getAllOrderedPoints();
+    const latlngs = [];
+
+    allPoints.forEach((pt, idx) => {
+      const latlng = [pt.lat, pt.lng];
+      latlngs.push(latlng);
+
+      const marker = L.circleMarker(latlng, {
+        radius: 9,
+        fillColor: pt.source === 'table' ? '#A5BACD' : '#7A8285',
+        color: '#000000',
+        weight: 2.5,
+        opacity: 1,
+        fillOpacity: 1
+      }).addTo(markersLayer);
+
+      marker.bindPopup(`<strong>${idx + 1}. ${escapeHtml(pt.name)}</strong><br>${pt.detail}<br><small>(${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)})</small>`);
+    });
+
+    polylineLayer.setLatLngs(latlngs);
+    document.getElementById('pointCount').textContent = `연결된 좌표: ${allPoints.length}개`;
+  }
+
+  function fitAllPoints() {
+    const allPoints = getAllOrderedPoints();
+    if (allPoints.length === 0) {
+      alert("아직 지도에 등록된 좌표가 없습니다. 아래 표의 '일정 위치(정확한 주소지)'에 주소를 입력하거나 지도를 클릭해 보세요!");
+      return;
+    }
+    const bounds = L.latLngBounds(allPoints.map(p => [p.lat, p.lng]));
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+  }
+
+  function viewWholeWorld() {
+    map.setView([25, 15], 2);
+  }
+
+  function clearAllManualPoints() {
+    if (manualPoints.length === 0) {
+      alert("삭제할 수동 핀이 없습니다.");
+      return;
+    }
+    if (confirm("지도를 직접 클릭해 찍어둔 수동 핀을 모두 지울까요? (표의 주소 핀은 유지됩니다)")) {
+      manualPoints = [];
+      saveManualPoints();
+      renderRoute();
+    }
+  }
+
+  function saveManualPoints() {
+    localStorage.setItem(STORAGE_KEY_MANUAL_POINTS, JSON.stringify(manualPoints));
+    scheduleAutoBackup();
+  }
+
+  // 주소 → 위도/경도 변환 (OpenStreetMap Nominatim 무료 API)
+  async function geocodeRow(dayIndex, rowIndex, silent = false) {
+    const row = daysList[dayIndex]?.rows?.[rowIndex];
+    if (!row) return false;
+
+    const rawAddress = (row.address || '').trim();
+    const cityPrefix = (row.city || '').trim();
+    if (!rawAddress) {
+      row.lat = null;
+      row.lng = null;
+      row.status = '';
+      saveData();
+      renderRoute();
+      updateGeoStatusLabel(dayIndex, rowIndex, '');
+      return false;
+    }
+
+    const query = cityPrefix && !rawAddress.includes(cityPrefix)
+      ? `${rawAddress}, ${cityPrefix}`
+      : rawAddress;
+
+    updateGeoStatusLabel(dayIndex, rowIndex, '위치 검색 중...');
+
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+      const res = await fetch(url, {
+        headers: { 'Accept-Language': 'ko,en' }
+      });
+      if (!res.ok) throw new Error('검색 실패');
+      const data = await res.json();
+
+      if (Array.isArray(data) && data.length > 0) {
+        row.lat = parseFloat(data[0].lat);
+        row.lng = parseFloat(data[0].lon);
+        row.status = `✓ 핀 등록됨 (${row.lat.toFixed(4)}, ${row.lng.toFixed(4)})`;
+        saveData();
+        renderRoute();
+        updateGeoStatusLabel(dayIndex, rowIndex, row.status);
+        if (!silent) {
+          map.setView([row.lat, row.lng], 14);
+        }
+        return true;
+      } else {
+        row.lat = null;
+        row.lng = null;
+        row.status = '× 주소를 찾지 못했습니다 (더 정확한 주소 입력)';
+        saveData();
+        renderRoute();
+        updateGeoStatusLabel(dayIndex, rowIndex, row.status);
+        return false;
+      }
+    } catch (e) {
+      row.status = '× 네트워크 오류로 변환 실패';
+      updateGeoStatusLabel(dayIndex, rowIndex, row.status);
+      return false;
+    }
+  }
+
+  function updateGeoStatusLabel(dayIndex, rowIndex, text) {
+    const el = document.getElementById(`geo-status-${dayIndex}-${rowIndex}`);
+    if (el) el.textContent = text;
+  }
+
+  // 표에 적힌 모든 주소를 순차적으로 지도에 반영
+  async function geocodeAllRows() {
+    let foundCount = 0;
+    for (let d = 0; d < daysList.length; d++) {
+      for (let r = 0; r < daysList[d].rows.length; r++) {
+        if ((daysList[d].rows[r].address || '').trim()) {
+          const ok = await geocodeRow(d, r, true);
+          if (ok) foundCount++;
+          // 무료 API 과부하 방지용 짧은 대기
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+      }
+    }
+    if (foundCount > 0) {
+      fitAllPoints();
+      alert(`총 ${foundCount}개 주소가 지도에 순서대로 반영되었습니다!`);
+    } else {
+      alert("표에 입력된 주소가 없거나 좌표를 찾지 못했습니다.");
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderDays() {
+    const grid = document.getElementById('daysGrid');
+    grid.innerHTML = '';
+
+    daysList.forEach((item, dIndex) => {
+      const daySum = Number(item.transport || 0) + Number(item.food || 0) + Number(item.etc || 0);
+
+      const rowsHtml = item.rows.map((row, rIndex) => `
+        <tr>
+          <td style="width: 14%;">
+            <input type="text" placeholder="예: 오사카" value="${escapeHtml(row.city)}"
+              data-day="${dIndex}" data-row="${rIndex}" data-field="city">
+          </td>
+          <td style="width: 16%;">
+            <input type="text" placeholder="예: 09:00 / 1번" value="${escapeHtml(row.time)}"
+              data-day="${dIndex}" data-row="${rIndex}" data-field="time">
+          </td>
+          <td style="width: 28%;">
+            <input type="text" placeholder="예: 도톤보리 구경" value="${escapeHtml(row.content)}"
+              data-day="${dIndex}" data-row="${rIndex}" data-field="content">
+          </td>
+          <td style="width: 34%;">
+            <input type="text" placeholder="정확한 주소 입력 후 엔터" value="${escapeHtml(row.address)}"
+              data-day="${dIndex}" data-row="${rIndex}" data-field="address">
+            <span class="geo-status" id="geo-status-${dIndex}-${rIndex}">${escapeHtml(row.status || '')}</span>
+          </td>
+          <td style="width: 8%; text-align: center;">
+            <div class="row-actions">
+              <button class="secondary small-btn" title="이 주소 지도에 반영" onclick="geocodeRow(${dIndex}, ${rIndex})">핀</button>
+              <button class="danger" title="행 삭제" onclick="deleteRow(${dIndex}, ${rIndex})">×</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      const card = document.createElement('div');
+      card.className = 'day-card';
+      card.innerHTML = `
+        <div class="day-header">
+          <input type="text" value="${escapeHtml(item.title)}" data-index="${dIndex}" data-field="title" placeholder="Day 1 · (XXXX년 XX월 XX일)">
+          <button class="danger" onclick="deleteDay(${dIndex})">Day 삭제</button>
+        </div>
+
+        <div class="schedule-table-wrap">
+          <table class="schedule-table">
+            <thead>
+              <tr>
+                <th>도시</th>
+                <th>시간 / 일정순서</th>
+                <th>일정 내용</th>
+                <th>일정 위치(정확한 주소지)</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="table-controls">
+          <button class="small-btn" onclick="addRow(${dIndex})">+ 일정 행 추가 (세로)</button>
+          <span class="hint" style="margin:0;">* 위에서 아래 순서대로 지도 점선이 연결됩니다.</span>
+        </div>
+
+        <div class="budget-inputs">
+          <div class="budget-row">
+            <label>교통비 (원)</label>
+            <input type="number" min="0" step="1000" value="${item.transport || 0}" data-index="${dIndex}" data-field="transport">
+          </div>
+          <div class="budget-row">
+            <label>식비 (원)</label>
+            <input type="number" min="0" step="1000" value="${item.food || 0}" data-index="${dIndex}" data-field="food">
+          </div>
+          <div class="budget-row">
+            <label>숙박/쇼핑/기타</label>
+            <input type="number" min="0" step="1000" value="${item.etc || 0}" data-index="${dIndex}" data-field="etc">
+          </div>
+          <div class="day-total" id="dayTotal-${dIndex}">일일 소계: ${daySum.toLocaleString()}원</div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    // Day 제목 및 예산 입력 이벤트
+    grid.querySelectorAll('input[data-index]').forEach(el => {
+      el.addEventListener('input', (e) => {
+        const idx = Number(e.target.dataset.index);
+        const field = e.target.dataset.field;
+        if (field === 'title') {
+          daysList[idx].title = e.target.value;
+        } else {
+          daysList[idx][field] = Number(e.target.value) || 0;
+        }
+        updateTotals();
+        saveData();
+      });
+    });
+
+    // 표 각 칸 입력 이벤트
+    grid.querySelectorAll('input[data-row]').forEach(el => {
+      el.addEventListener('input', (e) => {
+        const dIdx = Number(e.target.dataset.day);
+        const rIdx = Number(e.target.dataset.row);
+        const field = e.target.dataset.field;
+        daysList[dIdx].rows[rIdx][field] = e.target.value;
+        saveData();
+      });
+
+      // 주소 칸에서 엔터 또는 포커스 해제 시 자동 좌표 변환
+      if (el.dataset.field === 'address') {
+        el.addEventListener('change', (e) => {
+          const dIdx = Number(e.target.dataset.day);
+          const rIdx = Number(e.target.dataset.row);
+          geocodeRow(dIdx, rIdx);
+        });
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const dIdx = Number(e.target.dataset.day);
+            const rIdx = Number(e.target.dataset.row);
+            geocodeRow(dIdx, rIdx);
+          }
+        });
+      }
+    });
+
+    updateTotals();
+  }
+
+  function addNewDay() {
+    daysList.push({
+      id: Date.now(),
+      title: `Day ${daysList.length + 1} · (XXXX년 XX월 XX일)`,
+      rows: [createEmptyRow(), createEmptyRow(), createEmptyRow()],
+      transport: 0,
+      food: 0,
+      etc: 0
+    });
+    saveData();
+    renderDays();
+  }
+
+  function deleteDay(index) {
+    if (confirm("이 일정 카드를 삭제할까요?")) {
+      daysList.splice(index, 1);
+      saveData();
+      renderDays();
+      renderRoute();
+    }
+  }
+
+  function addRow(dayIndex) {
+    daysList[dayIndex].rows.push(createEmptyRow());
+    saveData();
+    renderDays();
+  }
+
+  function deleteRow(dayIndex, rowIndex) {
+    if (daysList[dayIndex].rows.length <= 1) {
+      alert("최소 1개의 행은 남겨두어야 합니다.");
+      return;
+    }
+    daysList[dayIndex].rows.splice(rowIndex, 1);
+    saveData();
+    renderDays();
+    renderRoute();
+  }
+
+  function updateTotals() {
+    let totalTransport = 0;
+    let totalFood = 0;
+    let totalEtc = 0;
+
+    daysList.forEach((d, idx) => {
+      const t = Number(d.transport) || 0;
+      const f = Number(d.food) || 0;
+      const e = Number(d.etc) || 0;
+      totalTransport += t;
+      totalFood += f;
+      totalEtc += e;
+
+      const dayTotalEl = document.getElementById(`dayTotal-${idx}`);
+      if (dayTotalEl) {
+        dayTotalEl.textContent = `일일 소계: ${(t + f + e).toLocaleString()}원`;
+      }
+    });
+
+    document.getElementById('sumTransport').textContent = `${totalTransport.toLocaleString()}원`;
+    document.getElementById('sumFood').textContent = `${totalFood.toLocaleString()}원`;
+    document.getElementById('sumEtc').textContent = `${totalEtc.toLocaleString()}원`;
+    document.getElementById('sumTotal').textContent = `${(totalTransport + totalFood + totalEtc).toLocaleString()}원`;
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY_DAYS, JSON.stringify(daysList));
+    scheduleAutoBackup();
+  }
+
+  // 자동 백업 (변경 후 1.5초 뒤 최근 5개 스냅샷 자동 저장)
+  function scheduleAutoBackup() {
+    if (backupTimer) clearTimeout(backupTimer);
+    backupTimer = setTimeout(() => {
+      createAutoBackup();
+    }, 1500);
+  }
+
+  function createAutoBackup() {
+    try {
+      const backups = JSON.parse(localStorage.getItem(STORAGE_KEY_BACKUPS)) || [];
+      const snapshot = {
+        time: new Date().toLocaleString('ko-KR'),
+        meta,
+        manualPoints,
+        daysList
+      };
+      backups.unshift(snapshot);
+      if (backups.length > MAX_AUTO_BACKUPS) backups.pop();
+      localStorage.setItem(STORAGE_KEY_BACKUPS, JSON.stringify(backups));
+      updateBackupStatusLabel(snapshot.time, backups.length);
+    } catch (e) {
+      document.getElementById('backupStatus').textContent = '자동 백업 용량 초과';
+    }
+  }
+
+  function updateBackupStatusLabel(timeStr, count) {
+    const el = document.getElementById('backupStatus');
+    if (el) {
+      el.textContent = `자동 백업됨 (${timeStr} · ${count}개 보관)`;
+    }
+  }
+
+  function initBackupStatus() {
+    const backups = JSON.parse(localStorage.getItem(STORAGE_KEY_BACKUPS)) || [];
+    if (backups.length > 0) {
+      updateBackupStatusLabel(backups[0].time, backups.length);
+    }
+  }
+
+  function restoreAutoBackup() {
+    const backups = JSON.parse(localStorage.getItem(STORAGE_KEY_BACKUPS)) || [];
+    if (backups.length === 0) {
+      alert("아직 저장된 자동 백업이 없습니다.");
+      return;
+    }
+    const listText = backups.map((b, i) => `${i + 1}. ${b.time}`).join('\n');
+    const choice = prompt(`복원할 자동 백업 번호를 입력하세요:\n${listText}`, '1');
+    const idx = Number(choice) - 1;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= backups.length) return;
+
+    const target = backups[idx];
+    meta = target.meta || meta;
+    manualPoints = Array.isArray(target.manualPoints) ? target.manualPoints : [];
+    daysList = Array.isArray(target.daysList) ? target.daysList : daysList;
+
+    localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+    localStorage.setItem(STORAGE_KEY_MANUAL_POINTS, JSON.stringify(manualPoints));
+    localStorage.setItem(STORAGE_KEY_DAYS, JSON.stringify(daysList));
+
+    initMeta();
+    renderDays();
+    renderRoute();
+    if (getAllOrderedPoints().length > 0) fitAllPoints();
+    alert(`${target.time} 시점의 자동 백업으로 복원되었습니다!`);
+  }
+
+  // 데이터 내보내기 (JSON 파일 다운로드)
+  function exportData() {
+    const payload = {
+      meta,
+      manualPoints,
+      daysList
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `travel_plan_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // 데이터 불러오기 (JSON 파일 업로드)
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (imported.meta) {
+          meta = imported.meta;
+          localStorage.setItem(STORAGE_KEY_META, JSON.stringify(meta));
+          initMeta();
+        }
+        if (Array.isArray(imported.manualPoints)) {
+          manualPoints = imported.manualPoints;
+          localStorage.setItem(STORAGE_KEY_MANUAL_POINTS, JSON.stringify(manualPoints));
+        }
+        if (Array.isArray(imported.daysList)) {
+          daysList = imported.daysList;
+          localStorage.setItem(STORAGE_KEY_DAYS, JSON.stringify(daysList));
+        }
+        renderDays();
+        renderRoute();
+        createAutoBackup();
+        if (getAllOrderedPoints().length > 0) fitAllPoints();
+        alert("여행 데이터를 성공적으로 불러왔습니다!");
+      } catch (err) {
+        alert("올바른 JSON 파일이 아닙니다.");
+      }
+      event.target.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  window.onload = () => {
+    initMeta();
+    initMap();
+    renderDays();
+    initBackupStatus();
+  };
+</script>
+
+</body>
+</html>
+
